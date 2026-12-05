@@ -37,3 +37,4 @@ pnpm, carpeta de salida (`dist/app/browser`) y rewrites. Vercel detecta
 Cada equipo entra con el código de sala y su nombre. Los equipos envían foto (+10) y respuesta bonus (+5); el juez las aprueba o rechaza y recién ahí suman. Máximo 165.
 # azotea-hunt
 # azotea-hunt
+# azotea-hunt
