@@ -12,7 +12,7 @@ pnpm start      # terminal 2 → http://localhost:4200
 Para probar con celulares en la misma wifi abre `http://TU_IP:4200` (la app usa `ws://TU_IP:8080`).
 
 ## 1) Backend en Fly.io
-La app ya está creada como `azotea-hunt` (región `mia`, una sola máquina).
+La app ya está creada como `azotea-hunt` (región `dfw`, una sola máquina).
 Para desplegar cambios:
 ```bash
 cd server
@@ -35,4 +35,5 @@ pnpm, carpeta de salida (`dist/app/browser`) y rewrites. Vercel detecta
 
 ## Cómo se juega en la app
 Cada equipo entra con el código de sala y su nombre. Los equipos envían foto (+10) y respuesta bonus (+5); el juez las aprueba o rechaza y recién ahí suman. Máximo 165.
+# azotea-hunt
 # azotea-hunt
