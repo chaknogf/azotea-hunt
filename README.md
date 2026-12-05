@@ -3,6 +3,10 @@
 Angular 19 (mobile-first) + servidor WebSocket (Node) para jugar en tiempo real.
 Gestor de paquetes: **pnpm** (frontend y servidor).
 
+- **App:** https://azotea-hunt.vercel.app
+- **Backend:** wss://azotea-hunt.fly.dev
+- **Repo:** https://github.com/chaknogf/azotea-hunt
+
 ## Local
 ```bash
 pnpm install && pnpm server:install
