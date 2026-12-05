@@ -1,0 +1,9 @@
+{
+  "name": "azotea-hunt-server",
+  "version": "1.0.0",
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node index.js" },
+  "dependencies": { "ws": "^8.18.0" }
+}

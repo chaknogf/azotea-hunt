@@ -16,7 +16,7 @@ La app ya está creada como `azotea-hunt` (región `dfw`, una sola máquina).
 Para desplegar cambios:
 ```bash
 cd server
-fly deploy --remote-only
+fly deploy --remote-only --ha=false
 ```
 Deja **una sola máquina** (el estado vive en memoria). El backend queda en
 `wss://azotea-hunt.fly.dev`, que ya está configurado en `src/app/config.ts`.
@@ -25,7 +25,7 @@ Si necesitas crearla desde cero:
 ```bash
 cd server
 fly launch --no-deploy --copy-config   # elige un nombre único si "azotea-hunt" está tomado
-fly deploy --remote-only
+fly deploy --remote-only --ha=false
 ```
 
 ## 2) Frontend en Vercel
