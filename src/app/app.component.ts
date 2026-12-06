@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { CLUES, Clue, MAX_SCORE } from './clues';
 import { GameService, Sub, Team } from './game.service';
 import { TreasureMapComponent } from './treasure-map.component';
@@ -84,17 +84,19 @@ import { TreasureMapComponent } from './treasure-map.component';
     </header>
     <main>
       <section class="card mapcard">
-        <app-treasure-map [done]="g.done()"/>
+        <app-treasure-map [done]="g.done()" [realized]="realizedIds()"/>
         <div class="bar"><i [style.width.%]="(g.score() / max) * 100"></i></div>
-        <small>{{ fullCount() }} de 11 pistas completas</small>
+        <small>{{ fullCount() }} de 11 completas · {{ realizedCount() }} realizadas</small>
       </section>
       @for (c of clues; track c.id) {
-        <button class="clue" [class.full]="status(c.id) === 2" (click)="open.set(c)">
+        <button class="clue" [class.full]="status(c.id) === 2" [class.done]="realized(c.id) && status(c.id) !== 2" (click)="openClue(c)">
           <span class="emo">{{ c.emoji }}</span>
           <span class="t"><b>{{ c.title }}</b><small>{{ label(c.id) }}</small></span>
-          <span class="chk">{{ status(c.id) === 2 ? '✓' : '' }}</span>
+          <span class="chk">{{ realized(c.id) ? '✓' : '' }}</span>
         </button>
       }
+      <button class="btn final" (click)="openSummary()">🎉 Finalizar y ver resumen</button>
+      <small class="final-hint">{{ realizedCount() }} de 11 pistas realizadas · tu collage incluye las fotos y tus puntos</small>
       <button class="link" (click)="g.leave()">Salir</button>
     </main>
 
@@ -104,6 +106,24 @@ import { TreasureMapComponent } from './treasure-map.component';
         <div class="grab"></div>
         <h2>{{ c.emoji }} {{ c.title }}</h2>
         <p>{{ c.text }}</p>
+        @if (c.timer) {
+          <div class="timer" [class.run]="timerRunning()">
+            <div class="timer-head">
+              <b>⏱️ Cronómetro del viaje</b>
+              <small>{{ timerRunning() ? 'En marcha' : timerStarted() ? 'Viaje terminado' : 'Listo para iniciar' }}</small>
+            </div>
+            <div class="timer-clock">{{ fmtTime(elapsedSec()) }}</div>
+            <small class="timer-tip">Pulsa <b>Inicio</b> justo al comenzar el recorrido y <b>Fin</b> al llegar. El tiempo queda guardado en este celular.</small>
+            @if (!timerStarted()) {
+              <button class="btn" (click)="startTimer()">▶ Inicio</button>
+            } @else if (timerRunning()) {
+              <button class="btn stop" (click)="stopTimer()">■ Fin</button>
+            } @else {
+              <div class="timer-done">El viaje duró <b>{{ fmtTime(elapsedSec()) }}</b></div>
+              <button class="btn ghost" (click)="resetTimer()">Reiniciar</button>
+            }
+          </div>
+        }
         <input #file type="file" accept="image/*" capture="environment" hidden (change)="photo($event, c)">
         @if (sub(c.id).photoSt === 'ok') {
           <div class="photo ok">@if (thumbs()[c.id]; as t) { <img [src]="t" alt="Foto del equipo"> } ✓ Foto aprobada (+10)</div>
@@ -127,6 +147,28 @@ import { TreasureMapComponent } from './treasure-map.component';
       </section>
     }
 
+    @if (summaryOpen()) {
+      <div class="scrim" (click)="closeSummary()"></div>
+      <section class="sheet summary">
+        <div class="grab"></div>
+        <h2>🎉 Resumen del equipo</h2>
+        <p><b>{{ g.team() }}</b> · {{ g.score() }}/{{ max }} pts</p>
+        <input #teamFile type="file" accept="image/*" capture="user" hidden (change)="teamPhoto($event)">
+        @if (teamPhotoSrc(); as tp) { <img class="team-photo" [src]="tp" alt="Foto del equipo"> }
+        <button class="btn" (click)="teamFile.click()">{{ teamPhotoSrc() ? '📷 Cambiar foto del equipo' : '📷 Tomar foto del equipo' }}</button>
+        <small>La foto de los participantes y las fotos de tus pistas se incluyen en el collage.</small>
+        @if (collage(); as img) { <img class="collage" [src]="img" alt="Collage del resumen"> }
+        <button class="btn ghost" [disabled]="collageBusy()" (click)="makeCollage()">{{ collageBusy() ? 'Generando…' : collage() ? '🔄 Actualizar collage' : 'Generar collage' }}</button>
+        @if (collage()) {
+          <div class="ans">
+            <button class="btn" (click)="downloadCollage()">Descargar</button>
+            <button class="btn ghost" (click)="shareCollage()">Compartir</button>
+          </div>
+        }
+        <button class="link" (click)="closeSummary()">Cerrar</button>
+      </section>
+    }
+
     @if (g.celebration(); as z) {
       <div class="celebrate" [class.full]="z.full">
         @for (p of z.pieces; track $index) {
@@ -146,10 +188,255 @@ export class AppComponent {
   judge = signal(localStorage.getItem('role') === 'judge');
   open = signal<Clue | null>(null);
   thumbs = signal<Record<number, string>>({});
+  tStart = signal<number | null>(null);
+  tEnd = signal<number | null>(null);
+  now = signal(Date.now());
+  timerStarted = computed(() => this.tStart() !== null);
+  timerRunning = computed(() => this.tStart() !== null && this.tEnd() === null);
+  elapsedSec = computed(() => {
+    const start = this.tStart();
+    return start === null ? 0 : Math.max(0, Math.floor(((this.tEnd() ?? this.now()) - start) / 1000));
+  });
   fullCount = computed(() => CLUES.filter(c => this.status(c.id) === 2).length);
+  realizedCount = computed(() => CLUES.filter(c => this.realized(c.id)).length);
+  realizedIds = computed(() => CLUES.filter(c => this.realized(c.id)).map(c => c.id));
+
+  constructor() {
+    const tick = setInterval(() => this.now.set(Date.now()), 500);
+    inject(DestroyRef).onDestroy(() => { clearInterval(tick); clearTimeout(this.collageDebounce); });
+    this.loadTimer();
+    // regenera el collage cuando llegan fotos del servidor o se abre el resumen
+    effect(() => {
+      const photos = this.g.photos();
+      if (!this.summaryOpen()) return;
+      clearTimeout(this.collageDebounce);
+      this.collageDebounce = setTimeout(() => { if (this.summaryOpen()) this.makeCollage(); }, Object.keys(photos).length ? 700 : 0);
+    });
+  }
 
   status(id: number) { const d = this.g.done()[id]; return (d?.photo ? 1 : 0) + (d?.bonus ? 1 : 0); }
-  label(id: number) { const s = this.status(id); return s === 2 ? 'Completa · 15 pts' : s === 1 ? 'Falta una parte' : 'Por encontrar'; }
+  realized(id: number) { const s = this.sub(id); return !!(s.photoSt || s.bonusSt || s.hasPhoto || s.answer); }
+  label(id: number) {
+    if (this.status(id) === 2) return 'Completa · 15 pts';
+    if (!this.realized(id)) return 'Por encontrar';
+    const s = this.sub(id);
+    if (s.photoSt === 'pending' || s.bonusSt === 'pending') return 'Enviada · en revisión';
+    const pts = (s.photoSt === 'ok' ? 10 : 0) + (s.bonusSt === 'ok' ? 5 : 0);
+    return pts ? `Realizada · ${pts} pts` : 'Realizada · sin puntos';
+  }
+  openClue(c: Clue) { this.open.set(c); if (c.timer) this.loadTimer(); }
+
+  private timerKey() { return `timer:${this.g.room()}|${this.g.team()}|9`; }
+  private loadTimer() {
+    try {
+      const v = JSON.parse(localStorage.getItem(this.timerKey()) ?? 'null');
+      this.tStart.set(typeof v?.start === 'number' ? v.start : null);
+      this.tEnd.set(typeof v?.end === 'number' ? v.end : null);
+    } catch { this.tStart.set(null); this.tEnd.set(null); }
+    this.now.set(Date.now());
+  }
+  startTimer() { this.tStart.set(Date.now()); this.tEnd.set(null); this.saveTimer(); }
+  stopTimer() { if (this.timerRunning()) { this.tEnd.set(Date.now()); this.saveTimer(); } }
+  resetTimer() {
+    if (this.timerStarted() && !confirm('¿Borrar el tiempo del viaje y empezar de nuevo?')) return;
+    this.tStart.set(null); this.tEnd.set(null); localStorage.removeItem(this.timerKey());
+  }
+  private saveTimer() { localStorage.setItem(this.timerKey(), JSON.stringify({ start: this.tStart(), end: this.tEnd() })); }
+  fmtTime(sec: number) {
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    const mm = String(m).padStart(2, '0'), ss = String(s).padStart(2, '0');
+    return h ? `${h}:${mm}:${ss}` : `${m}:${ss}`;
+  }
+
+  // ---------- resumen final ----------
+  summaryOpen = signal(false);
+  teamPhotoSrc = signal<string | null>(null);
+  collage = signal<string | null>(null);
+  collageBusy = signal(false);
+  private lastBlob: Blob | null = null;
+  private collageDebounce?: ReturnType<typeof setTimeout>;
+
+  openSummary() {
+    this.summaryOpen.set(true);
+    this.loadTimer();
+    this.loadTeamPhoto();
+    this.g.getMyPhotos();
+  }
+  closeSummary() { this.summaryOpen.set(false); }
+  photoSrc(id: number) { return this.g.photos()[this.g.team() + '|' + id] ?? this.thumbs()[id] ?? null; }
+
+  private teamPhotoKey() { return `teamphoto:${this.g.room()}|${this.g.team()}`; }
+  private loadTeamPhoto() {
+    try { this.teamPhotoSrc.set(localStorage.getItem(this.teamPhotoKey())); } catch { this.teamPhotoSrc.set(null); }
+  }
+
+  async teamPhoto(e: Event) {
+    const input = e.target as HTMLInputElement, f = input.files?.[0];
+    if (!f) return;
+    this.teamPhotoSrc.set(await this.toJpeg(f, 700, 0.72));
+    try { localStorage.setItem(this.teamPhotoKey(), this.teamPhotoSrc()!); } catch {}
+    input.value = '';
+    await this.makeCollage();
+  }
+
+  private async toJpeg(file: File, max: number, quality: number) {
+    const bmp = await createImageBitmap(file), k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+    cv.getContext('2d')!.drawImage(bmp, 0, 0, cv.width, cv.height);
+    return cv.toDataURL('image/jpeg', quality);
+  }
+
+  private loadImg(src: string) {
+    return new Promise<HTMLImageElement | null>(resolve => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+
+  async makeCollage() {
+    if (this.collageBusy()) return;
+    this.collageBusy.set(true);
+    try {
+      await document.fonts?.ready;
+      const W = 1080, pad = 56, gap = 18, cols = 3;
+      const items = CLUES.map(c => ({ id: c.id, src: this.photoSrc(c.id) })).filter(p => p.src) as { id: number; src: string }[];
+      const cell = Math.floor((W - pad * 2 - gap * (cols - 1)) / cols);
+      const rows = Math.max(1, Math.ceil(items.length / cols));
+      const headerH = 470, footerH = 170;
+      const H = headerH + rows * (cell + gap) + footerH;
+      const cv = document.createElement('canvas');
+      cv.width = W; cv.height = H;
+      const ctx = cv.getContext('2d')!;
+      const ink = '#17331f', green = '#3fa96b', mut = '#5d7a66', paper = '#fbf7e6';
+      const sans = 'Figtree, system-ui, sans-serif', serif = 'Fraunces, Georgia, serif';
+
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#f3faee'); bg.addColorStop(1, '#e2f2da');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#d4ecc9';
+      for (const [x, y, r] of [[66, 410, 26], [1000, 408, 18], [1016, 84, 34], [60, 64, 14]] as [number, number, number][]) {
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // tarjeta de encabezado
+      ctx.save();
+      ctx.shadowColor = 'rgba(63,169,107,.18)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 10;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.roundRect(pad, pad, W - pad * 2, 340, 42); ctx.fill();
+      ctx.restore();
+
+      // foto del equipo
+      const photo = this.teamPhotoSrc() ? await this.loadImg(this.teamPhotoSrc()!) : null;
+      const cx = W - pad - 40 - 105, cy = pad + 40 + 105, d = 210;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx, cy, d / 2, 0, Math.PI * 2); ctx.clip();
+      if (photo) {
+        const s = Math.max(d / photo.width, d / photo.height);
+        ctx.drawImage(photo, cx - (photo.width * s) / 2, cy - (photo.height * s) / 2, photo.width * s, photo.height * s);
+      } else {
+        ctx.fillStyle = '#dff3d8'; ctx.fillRect(cx - d / 2, cy - d / 2, d, d);
+        ctx.fillStyle = green; ctx.font = `800 96px ${serif}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(this.initials(this.g.team()), cx, cy + 4);
+      }
+      ctx.restore();
+      ctx.strokeStyle = '#c9e7bd'; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.arc(cx, cy, d / 2 + 4, 0, Math.PI * 2); ctx.stroke();
+
+      const left = pad + 40, maxW = W - pad * 2 - 80 - 280;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = green; ctx.font = `700 22px ${sans}`;
+      ctx.fillText('BÚSQUEDA DE PISTAS · FINCA LA AZOTEA', left, pad + 68);
+      ctx.fillStyle = ink;
+      let nameSize = 64;
+      do { ctx.font = `800 ${nameSize}px ${serif}`; nameSize -= 3; } while (ctx.measureText(this.g.team()).width > maxW && nameSize > 30);
+      ctx.fillText(this.g.team(), left, pad + 160);
+
+      const rank = this.g.ranking().findIndex(t => t.name === this.g.team()) + 1;
+      ctx.font = `800 58px ${serif}`; ctx.fillStyle = green;
+      const scoreTxt = `${this.g.score()} pts`;
+      ctx.fillText(scoreTxt, left, pad + 240);
+      const sw = ctx.measureText(scoreTxt).width;
+      ctx.font = `700 30px ${sans}`; ctx.fillStyle = mut;
+      ctx.fillText(`/ ${this.max}`, left + sw + 12, pad + 240);
+      ctx.font = `600 24px ${sans}`; ctx.fillStyle = mut;
+      ctx.fillText(`${this.realizedCount()} de 11 pistas · ${rank ? '#' + rank + ' de ' + this.g.ranking().length : ''}`, left, pad + 286);
+
+      // rejilla de fotos
+      const gridY = pad + 340 + 40;
+      if (!items.length) {
+        ctx.textAlign = 'center'; ctx.fillStyle = mut; ctx.font = `600 32px ${sans}`;
+        ctx.fillText('Aún no hay fotos para el collage', W / 2, gridY + cell / 2);
+      }
+      const imgs = await Promise.all(items.map(p => this.loadImg(p.src)));
+      imgs.forEach((img, i) => {
+        if (!img) return;
+        const col = i % cols, row = Math.floor(i / cols);
+        const x = pad + col * (cell + gap), y = gridY + row * (cell + gap);
+        ctx.save();
+        ctx.shadowColor = 'rgba(23,51,31,.18)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.roundRect(x, y, cell, cell, 26); ctx.fill();
+        ctx.restore();
+        ctx.save();
+        ctx.beginPath(); ctx.roundRect(x + 7, y + 7, cell - 14, cell - 14, 20); ctx.clip();
+        const s = Math.max((cell - 14) / img.width, (cell - 14) / img.height);
+        ctx.drawImage(img, x + 7 + (cell - 14 - img.width * s) / 2, y + 7 + (cell - 14 - img.height * s) / 2, img.width * s, img.height * s);
+        ctx.restore();
+        const badge = `#${items[i].id}`, bw = 66;
+        ctx.fillStyle = 'rgba(23,51,31,.78)';
+        ctx.beginPath(); ctx.roundRect(x + 16, y + 16, bw, 40, 20); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = `700 22px ${sans}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(badge, x + 16 + bw / 2, y + 37);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      });
+
+      // pie
+      const fy = gridY + rows * (cell + gap) + 22;
+      ctx.fillStyle = mut; ctx.font = `600 24px ${sans}`;
+      const date = new Date().toLocaleDateString('es-GT', { day: 'numeric', month: 'long', year: 'numeric' });
+      ctx.fillText(`Jocotenango, Guatemala · ${date}`, pad, fy + 26);
+      if (this.timerStarted()) {
+        ctx.textAlign = 'right'; ctx.fillStyle = green; ctx.font = `700 26px ${sans}`;
+        ctx.fillText(`⏱️ Viaje: ${this.fmtTime(this.elapsedSec())}`, W - pad, fy + 26);
+      }
+      ctx.textAlign = 'left'; ctx.fillStyle = paper; ctx.fillRect(0, H - 6, W, 6);
+
+      this.lastBlob = await new Promise<Blob | null>(res => cv.toBlob(res, 'image/jpeg', 0.9));
+      this.collage.set(cv.toDataURL('image/jpeg', 0.9));
+    } finally {
+      this.collageBusy.set(false);
+    }
+  }
+
+  downloadCollage() {
+    const src = this.collage();
+    if (!src) return;
+    const a = document.createElement('a');
+    a.href = src;
+    a.download = `azotea-${(this.g.team() || 'equipo').replace(/\s+/g, '-').toLowerCase()}.jpg`;
+    a.click();
+  }
+
+  async shareCollage() {
+    const src = this.collage();
+    if (!src) return;
+    try {
+      const blob = this.lastBlob ?? await (await fetch(src)).blob();
+      const file = new File([blob], 'resumen-azotea.jpg', { type: 'image/jpeg' });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Búsqueda de pistas · Finca La Azotea', text: `${this.g.team()} · ${this.g.score()}/${this.max} pts` });
+        return;
+      }
+    } catch { /* el usuario canceló o no se puede compartir */ }
+    this.downloadCollage();
+  }
+
+  private initials(name: string) {
+    return name.trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join('') || '🌿';
+  }
   st(t: Team, id: number) { const d = t.done[id]; return (d?.photo ? 1 : 0) + (d?.bonus ? 1 : 0); }
   review = signal<string | null>(null);
   reviewTeam = computed(() => this.g.teams().find(t => t.name === this.review()) ?? null);

@@ -84,8 +84,14 @@ wss.on('connection', ws => {
     }
 
     // ---- Participante ----
-    const team = room.teams.get(ws.team), id = Number(m.clue);
-    if (!team || !(id >= 1 && id <= 11)) return;
+    const team = room.teams.get(ws.team);
+    if (!team) return;
+    if (m.t === 'getPhotos') {
+      for (const [cid, s] of Object.entries(team.sub)) if (s.photo) ws.send(json({ t: 'photo', team: team.name, clue: Number(cid), data: s.photo }));
+      return;
+    }
+    const id = Number(m.clue);
+    if (!(id >= 1 && id <= 11)) return;
     const s = (team.sub[id] ??= {});
     if (m.t === 'photo' && s.photoSt !== 'ok' && typeof m.data === 'string' && m.data.startsWith('data:image/jpeg') && m.data.length < 2.5e6) {
       s.photo = m.data; s.photoSt = 'pending';

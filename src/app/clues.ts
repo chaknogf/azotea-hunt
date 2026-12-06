@@ -1,4 +1,4 @@
-export interface Clue { id: number; emoji: string; title: string; text: string; question: string; x: number; y: number; }
+export interface Clue { id: number; emoji: string; title: string; text: string; question: string; x: number; y: number; timer?: boolean; }
 
 export const MAX_SCORE = 165;
 
@@ -11,7 +11,7 @@ export const CLUES: Clue[] = [
   { id: 6, emoji: '🐊', title: 'El reptil del agua', text: 'Alguien te vigila desde el estanque... ¡pero no se mueve! Haz tu mejor cara de susto.', question: '¿De qué color tiene la lengua?', x: 168, y: 176 },
   { id: 7, emoji: '🌽', title: 'El Maizal', text: 'Encuentra un letrero de madera tallado sobre una puerta de piedra. Pista: busca entre los restaurantes del mapa.', question: '¿Qué planta está tallada a ambos lados del nombre?', x: 230, y: 198 },
   { id: 8, emoji: '🌋', title: 'El volcán gigante', text: 'Busca un espacio abierto de cemento desde donde se ve un volcán con una nube sobre la cima.', question: '¿Qué se ve saliendo de la punta del volcán?', x: 272, y: 150 },
-  { id: 9, emoji: '🚙', title: 'El veterano de los cafetales', text: 'Un viejo vehículo descansa entre las plantas de café, cubierto de óxido y hojas secas.', question: '¿Qué marca y modelo dice en la parrilla?', x: 225, y: 110 },
+  { id: 9, emoji: '🚙', title: 'El veterano de los cafetales', text: 'Un viejo vehículo descansa entre las plantas de café, cubierto de óxido y hojas secas.', question: '¿Qué marca y modelo dice en la parrilla?', x: 225, y: 110, timer: true },
   { id: 10, emoji: '🎄', title: 'El coche de ruedas rojas', text: 'Un carruaje antiguo, decorado con un árbol de Navidad, espera pasajeros muy especiales.', question: '¿Qué objeto de montar cuelga a la derecha del costal?', x: 270, y: 70 },
   { id: 11, emoji: '☕', title: 'El costal de la finca', text: 'En el mismo coche hay un costal de yute con el dibujo de la antigua casa de la finca y granos de café.', question: "¿Qué dice arriba, antes de 'La Azotea'?  (Beneficio de ...)", x: 200, y: 42 },
 ];

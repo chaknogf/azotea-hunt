@@ -59,3 +59,23 @@ input:focus,button:focus-visible{outline:3px solid var(--g2);outline-offset:2px}
 .rev{display:grid;gap:8px;padding:12px;border-radius:18px;background:#f6fbf3}.shot{width:100%;max-height:320px;object-fit:cover;border-radius:14px}
 .grade{display:flex;align-items:center;gap:8px}.grade span{flex:1;font-weight:700}
 .gb{width:52px;height:44px;border-radius:14px;border:2px solid var(--g3);background:#fff;font:800 18px Figtree}.gb.ok.sel{background:var(--g1);color:#fff;border-color:var(--g1)}.gb.no.sel{background:#d96a4a;color:#fff;border-color:#d96a4a}
+
+.clue.done{background:#fff6d6;border-color:#f2c94c}
+.clue.done .chk{color:#b58900}
+.timer{display:grid;gap:8px;background:var(--paper);border:2px solid #e8dfbf;border-radius:18px;padding:12px}
+.timer.run{border-color:var(--sun);box-shadow:0 0 0 4px #f2c94c33}
+.timer-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.timer-head small{font-weight:700}
+.timer-clock{font:800 52px/1 Fraunces,Georgia,serif;text-align:center;letter-spacing:2px;font-variant-numeric:tabular-nums}
+.timer.run .timer-clock{color:var(--g1);animation:pulse 1s ease-in-out infinite}
+.timer-tip{text-align:center}
+.timer-done{text-align:center;font-weight:600}
+.timer-done b{font:800 22px Fraunces,Georgia,serif}
+.btn.stop{background:#d96a4a}
+.btn.ghost{background:var(--g3);color:var(--ink)}
+@keyframes pulse{50%{opacity:.65}}
+
+.btn.final{background:linear-gradient(135deg,#3fa96b,#2f8a55);box-shadow:0 8px 20px #3fa96b3d;font-size:17px}
+.final-hint{text-align:center}
+.summary .team-photo{width:96px;height:96px;object-fit:cover;border-radius:50%;margin:0 auto;border:4px solid var(--g3)}
+.summary .collage{width:100%;border-radius:18px;box-shadow:0 8px 28px #17331f2e}

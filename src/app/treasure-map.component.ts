@@ -28,6 +28,7 @@ import { Done } from './game.service';
 })
 export class TreasureMapComponent {
   done = input<Record<number, Done>>({});
+  realized = input<number[]>([]);
   clues = CLUES;
   chest = CHEST;
   segs = CLUES.map((c, i) => {
@@ -35,6 +36,6 @@ export class TreasureMapComponent {
     return { a: c.id, x1: c.x, y1: c.y, x2: n.x, y2: n.y };
   });
   full(id: number) { const d = this.done()[id]; return !!(d?.photo && d?.bonus); }
-  part(id: number) { const d = this.done()[id]; return !!(d?.photo || d?.bonus); }
+  part(id: number) { const d = this.done()[id]; return !!(d?.photo || d?.bonus) || this.realized().includes(id); }
   all() { return CLUES.every(c => this.full(c.id)); }
 }

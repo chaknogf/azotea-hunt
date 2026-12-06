@@ -39,14 +39,16 @@ export class GameService {
     localStorage.setItem('room', this.room());
     localStorage.setItem('team', this.team());
     this.joined.set(true);
+    this.photos.set({});
     this.connect();
   }
 
-  leave() { this.joined.set(false); this.ws?.close(); this.prev = null; this.teams.set([]); }
+  leave() { this.joined.set(false); this.ws?.close(); this.prev = null; this.teams.set([]); this.photos.set({}); }
   sendPhoto(clue: number, data: string) { this.send({ t: 'photo', clue, data }); }
   grade(team: string, clue: number, kind: 'photo' | 'bonus', ok: boolean) { this.send({ t: 'grade', team, clue, kind, ok }); }
   getPhoto(team: string, clue: number) { this.send({ t: 'getPhoto', team, clue }); }
   sendAnswer(clue: number, text: string) { this.send({ t: 'answer', clue, text }); }
+  getMyPhotos() { this.send({ t: 'getPhotos' }); }
 
   private send(m: object) { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
 
