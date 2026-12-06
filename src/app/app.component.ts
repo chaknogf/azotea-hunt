@@ -51,34 +51,92 @@ import { TreasureMapComponent } from './treasure-map.component';
     </main>
     @if (reviewTeam(); as rt) {
       <div class="scrim" (click)="review.set(null)"></div>
-      <section class="sheet">
+      <section class="sheet review-sheet">
         <div class="grab"></div>
-        <h2>{{ rt.name }}</h2>
-        @for (c of clues; track c.id) {
-          @if (rt.sub[c.id]; as s) {
-            <div class="rev">
-              <b>{{ c.emoji }} {{ c.id }}. {{ c.title }}</b>
-              @if (s.hasPhoto) {
-                @if (g.photos()[rt.name + '|' + c.id]; as src) { <img class="shot" [src]="src" alt="Foto enviada"> } @else { <small>Cargando foto...</small> }
-                <div class="grade"><span>Foto (+10)</span>
-                  <button class="gb ok" [class.sel]="s.photoSt === 'ok'" (click)="g.grade(rt.name, c.id, 'photo', true)">✓</button>
-                  <button class="gb no" [class.sel]="s.photoSt === 'no'" (click)="g.grade(rt.name, c.id, 'photo', false)">✗</button></div>
-              }
-              @if (s.answer) {
-                <small>{{ c.question }}</small>
-                <p class="q">«{{ s.answer }}» <small>{{ s.hint ? '· coincide con la clave' : '· no coincide con la clave' }}</small></p>
-                <div class="grade"><span>Bonus (+5)</span>
-                  <button class="gb ok" [class.sel]="s.bonusSt === 'ok'" (click)="g.grade(rt.name, c.id, 'bonus', true)">✓</button>
-                  <button class="gb no" [class.sel]="s.bonusSt === 'no'" (click)="g.grade(rt.name, c.id, 'bonus', false)">✗</button></div>
-              }
-              @if (s.timerMs !== undefined) {
-                <div class="grade"><span>⏱️ Tiempo: {{ fmtMs(s.timerMs) }} · bonus extra (+5)</span>
-                  <button class="gb ok" [class.sel]="s.timerSt === 'ok'" (click)="g.grade(rt.name, c.id, 'timer', true)">✓</button>
-                  <button class="gb no" [class.sel]="s.timerSt === 'no'" (click)="g.grade(rt.name, c.id, 'timer', false)">✗</button></div>
-              }
+        <header class="rev-top">
+          <div>
+            <h2>{{ rt.name }}</h2>
+            <small aria-live="polite">{{ rt.score }}/{{ max }} pts · {{ pendingClueCount(rt) }} por revisar</small>
+          </div>
+          <span class="rev-count" [class.clear]="!pendingClueCount(rt)">{{ pendingClueCount(rt) }}</span>
+        </header>
+
+        <div class="seg-toggle">
+          <button [class.on]="reviewFilter() === 'pending'" (click)="reviewFilter.set('pending')">Pendientes ({{ pendingClueCount(rt) }})</button>
+          <button [class.on]="reviewFilter() === 'all'" (click)="reviewFilter.set('all')">Todas ({{ submittedCount(rt) }})</button>
+        </div>
+
+        @for (x of reviewList(rt); track x.c.id) {
+          <article class="rev" [class.rev-done]="!isPend(rt, x.c.id)">
+            <header class="rev-head">
+              <span class="rev-emoji">{{ x.c.emoji }}</span>
+              <div class="rev-title">
+                <b>{{ x.c.id }}. {{ x.c.title }}</b>
+                <small>{{ isPend(rt, x.c.id) ? '⏳ Envíos por revisar' : '✓ Revisada' }}</small>
+              </div>
+              @if (isPend(rt, x.c.id)) { <span class="rev-dot">Nuevo</span> }
+            </header>
+
+            @if (x.s.hasPhoto) {
+              <div class="sub-card" [class.ok]="x.s.photoSt === 'ok'" [class.no]="x.s.photoSt === 'no'">
+                <div class="sub-head"><b>📸 Foto</b><span class="pts">+10</span></div>
+                @if (g.photos()[rt.name + '|' + x.c.id]; as src) {
+                  <img class="shot" [src]="src" [alt]="'Foto enviada por ' + rt.name">
+                } @else {
+                  <div class="shot-ph">Cargando foto…</div>
+                }
+                <div class="verdict">
+                  <button class="vb ok" [class.sel]="x.s.photoSt === 'ok'" [attr.aria-pressed]="x.s.photoSt === 'ok'" (click)="g.grade(rt.name, x.c.id, 'photo', true)">✓ Aprobar</button>
+                  <button class="vb no" [class.sel]="x.s.photoSt === 'no'" [attr.aria-pressed]="x.s.photoSt === 'no'" (click)="g.grade(rt.name, x.c.id, 'photo', false)">✗ Rechazar</button>
+                </div>
+              </div>
+            }
+
+            @if (x.s.answer) {
+              <div class="sub-card" [class.ok]="x.s.bonusSt === 'ok'" [class.no]="x.s.bonusSt === 'no'">
+                <div class="sub-head"><b>💬 Respuesta</b><span class="pts">+5</span></div>
+                <small class="sub-q">{{ x.c.question }}</small>
+                <p class="answer">«{{ x.s.answer }}»</p>
+                <span class="hint" [class.match]="x.s.hint">{{ x.s.hint ? '✓ Coincide con la clave' : '⚠ Revisar manualmente' }}</span>
+                <div class="verdict">
+                  <button class="vb ok" [class.sel]="x.s.bonusSt === 'ok'" [attr.aria-pressed]="x.s.bonusSt === 'ok'" (click)="g.grade(rt.name, x.c.id, 'bonus', true)">✓ Aprobar</button>
+                  <button class="vb no" [class.sel]="x.s.bonusSt === 'no'" [attr.aria-pressed]="x.s.bonusSt === 'no'" (click)="g.grade(rt.name, x.c.id, 'bonus', false)">✗ Rechazar</button>
+                </div>
+              </div>
+            }
+
+            @if (x.s.timerMs !== undefined) {
+              <div class="sub-card" [class.ok]="x.s.timerSt === 'ok'" [class.no]="x.s.timerSt === 'no'">
+                <div class="sub-head"><b>⏱️ Tiempo en bicicleta</b><span class="pts">+5</span></div>
+                <p class="answer">{{ fmtMs(x.s.timerMs) }}</p>
+                <div class="verdict">
+                  <button class="vb ok" [class.sel]="x.s.timerSt === 'ok'" [attr.aria-pressed]="x.s.timerSt === 'ok'" (click)="g.grade(rt.name, x.c.id, 'timer', true)">✓ Aprobar</button>
+                  <button class="vb no" [class.sel]="x.s.timerSt === 'no'" [attr.aria-pressed]="x.s.timerSt === 'no'" (click)="g.grade(rt.name, x.c.id, 'timer', false)">✗ Rechazar</button>
+                </div>
+              </div>
+            }
+
+            @if (isPend(rt, x.c.id)) {
+              <button class="btn quick" (click)="approveClue(rt, x.c, x.s)">✓ Aprobar todo lo pendiente</button>
+            }
+          </article>
+        } @empty {
+          @if (reviewFilter() === 'pending') {
+            <div class="rev-empty">
+              <span>🎉</span>
+              <b>Todo revisado</b>
+              <small>No quedan envíos pendientes de este equipo.</small>
+              <button class="btn ghost" (click)="reviewFilter.set('all')">Ver todas las respuestas</button>
+            </div>
+          } @else {
+            <div class="rev-empty">
+              <span>🌿</span>
+              <b>Sin envíos todavía</b>
+              <small>Este equipo aún no ha enviado fotos ni respuestas.</small>
             </div>
           }
-        } @empty { <p>Este equipo aún no envía respuestas.</p> }
+        }
+        <button class="link" (click)="review.set(null)">Cerrar</button>
       </section>
     }
   } @else {
@@ -477,13 +535,28 @@ export class AppComponent {
   }
   st(t: Team, id: number) { const d = t.done[id]; return (d?.photo ? 1 : 0) + (d?.bonus ? 1 : 0); }
   review = signal<string | null>(null);
+  reviewFilter = signal<'pending' | 'all'>('pending');
   reviewTeam = computed(() => this.g.teams().find(t => t.name === this.review()) ?? null);
   sub(id: number): Sub { return this.g.me()?.sub[id] ?? {}; }
   send(id: number, text: string) { if (text.trim()) this.g.sendAnswer(id, text); }
-  isPend(t: Team, id: number) { const x = t.sub[id]; return x?.photoSt === 'pending' || x?.bonusSt === 'pending' || x?.timerSt === 'pending'; }
-  pending(t: Team) { return CLUES.filter(c => this.isPend(t, c.id)).length; }
+  private isPendSub(s?: Sub) { return !!s && (s.photoSt === 'pending' || s.bonusSt === 'pending' || s.timerSt === 'pending'); }
+  isPend(t: Team, id: number) { return this.isPendSub(t.sub[id]); }
+  pending(t: Team) { return this.pendingClueCount(t); }
+  pendingClueCount(t: Team) { return CLUES.filter(c => this.isPend(t, c.id)).length; }
+  submittedCount(t: Team) { return CLUES.filter(c => t.sub[c.id]).length; }
+  reviewList(t: Team) {
+    const rows = CLUES.map(c => ({ c, s: t.sub[c.id] })).filter(r => r.s) as { c: Clue; s: Sub }[];
+    if (this.reviewFilter() === 'pending') return rows.filter(r => this.isPendSub(r.s));
+    return rows.sort((a, b) => Number(this.isPendSub(b.s)) - Number(this.isPendSub(a.s)) || a.c.id - b.c.id);
+  }
+  approveClue(t: Team, c: Clue, s: Sub) {
+    if (s.photoSt === 'pending' && s.hasPhoto) this.g.grade(t.name, c.id, 'photo', true);
+    if (s.bonusSt === 'pending' && s.answer) this.g.grade(t.name, c.id, 'bonus', true);
+    if (s.timerSt === 'pending' && s.timerMs !== undefined) this.g.grade(t.name, c.id, 'timer', true);
+  }
   openReview(t: Team) {
     this.review.set(t.name);
+    this.reviewFilter.set(this.pendingClueCount(t) ? 'pending' : 'all');
     for (const c of CLUES) if (t.sub[c.id]?.hasPhoto && !this.g.photos()[t.name + '|' + c.id]) this.g.getPhoto(t.name, c.id);
   }
   icon(id: number) { return CLUES.find(c => c.id === id)?.emoji ?? '🎉'; }
