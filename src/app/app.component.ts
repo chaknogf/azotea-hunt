@@ -71,6 +71,11 @@ import { TreasureMapComponent } from './treasure-map.component';
                   <button class="gb ok" [class.sel]="s.bonusSt === 'ok'" (click)="g.grade(rt.name, c.id, 'bonus', true)">✓</button>
                   <button class="gb no" [class.sel]="s.bonusSt === 'no'" (click)="g.grade(rt.name, c.id, 'bonus', false)">✗</button></div>
               }
+              @if (s.timerMs !== undefined) {
+                <div class="grade"><span>⏱️ Tiempo: {{ fmtMs(s.timerMs) }} · bonus extra (+5)</span>
+                  <button class="gb ok" [class.sel]="s.timerSt === 'ok'" (click)="g.grade(rt.name, c.id, 'timer', true)">✓</button>
+                  <button class="gb no" [class.sel]="s.timerSt === 'no'" (click)="g.grade(rt.name, c.id, 'timer', false)">✗</button></div>
+              }
             </div>
           }
         } @empty { <p>Este equipo aún no envía respuestas.</p> }
@@ -90,7 +95,7 @@ import { TreasureMapComponent } from './treasure-map.component';
       </section>
       @for (c of clues; track c.id) {
         <button class="clue" [class.full]="status(c.id) === 2" [class.done]="realized(c.id) && status(c.id) !== 2" (click)="openClue(c)">
-          <span class="emo">{{ c.emoji }}</span>
+          <span class="emo"><span class="num">{{ c.id }}</span>{{ c.emoji }}</span>
           <span class="t"><b>{{ c.title }}</b><small>{{ label(c.id) }}</small></span>
           <span class="chk">{{ realized(c.id) ? '✓' : '' }}</span>
         </button>
@@ -104,23 +109,31 @@ import { TreasureMapComponent } from './treasure-map.component';
       <div class="scrim" (click)="open.set(null)"></div>
       <section class="sheet">
         <div class="grab"></div>
-        <h2>{{ c.emoji }} {{ c.title }}</h2>
+        <h2><span class="hnum">{{ c.id }}</span>{{ c.emoji }} {{ c.title }}</h2>
         <p>{{ c.text }}</p>
         @if (c.timer) {
-          <div class="timer" [class.run]="timerRunning()">
+          <div class="timer" [class.run]="timerRunning(c.id)">
             <div class="timer-head">
-              <b>⏱️ Cronómetro del viaje</b>
-              <small>{{ timerRunning() ? 'En marcha' : timerStarted() ? 'Viaje terminado' : 'Listo para iniciar' }}</small>
+              <b>⏱️ {{ c.timerLabel ?? 'Cronómetro del viaje' }}</b>
+              <small>{{ timerRunning(c.id) ? 'En marcha' : timerStarted(c.id) ? 'Recorrido terminado' : 'Listo para iniciar' }}</small>
             </div>
-            <div class="timer-clock">{{ fmtTime(elapsedSec()) }}</div>
-            <small class="timer-tip">Pulsa <b>Inicio</b> justo al comenzar el recorrido y <b>Fin</b> al llegar. El tiempo queda guardado en este celular.</small>
-            @if (!timerStarted()) {
-              <button class="btn" (click)="startTimer()">▶ Inicio</button>
-            } @else if (timerRunning()) {
-              <button class="btn stop" (click)="stopTimer()">■ Fin</button>
+            <div class="timer-clock">{{ fmtTime(elapsedSec(c.id)) }}</div>
+            <small class="timer-tip">{{ c.timerTip ?? 'Pulsa Inicio justo al comenzar el recorrido y Fin al llegar. El tiempo queda guardado en este celular.' }}</small>
+            @if (!timerStarted(c.id)) {
+              <button class="btn" (click)="startTimer(c.id)">▶ Inicio</button>
+            } @else if (timerRunning(c.id)) {
+              <button class="btn stop" (click)="stopTimer(c.id)">■ Fin</button>
             } @else {
-              <div class="timer-done">El viaje duró <b>{{ fmtTime(elapsedSec()) }}</b></div>
-              <button class="btn ghost" (click)="resetTimer()">Reiniciar</button>
+              <div class="timer-done">El recorrido duró <b>{{ fmtTime(elapsedSec(c.id)) }}</b></div>
+              @if (sub(c.id).timerSt === 'pending') {
+                <div class="photo wait">⏱️ Tiempo enviado · en revisión del juez (+5 extra)</div>
+              } @else if (sub(c.id).timerSt === 'ok') {
+                <div class="photo ok">✓ Bonus extra del tiempo aprobado (+5)</div>
+              } @else if (sub(c.id).timerSt === 'no') {
+                <p class="bad">El juez rechazó el bonus del tiempo.</p>
+                <button class="btn ghost" (click)="resendTimer(c.id)">Reenviar tiempo</button>
+              }
+              <button class="btn ghost" (click)="resetTimer(c.id)">Reiniciar</button>
             }
           </div>
         }
@@ -188,15 +201,14 @@ export class AppComponent {
   judge = signal(localStorage.getItem('role') === 'judge');
   open = signal<Clue | null>(null);
   thumbs = signal<Record<number, string>>({});
-  tStart = signal<number | null>(null);
-  tEnd = signal<number | null>(null);
+  timers = signal<Record<number, { start: number | null; end: number | null }>>({});
   now = signal(Date.now());
-  timerStarted = computed(() => this.tStart() !== null);
-  timerRunning = computed(() => this.tStart() !== null && this.tEnd() === null);
-  elapsedSec = computed(() => {
-    const start = this.tStart();
-    return start === null ? 0 : Math.max(0, Math.floor(((this.tEnd() ?? this.now()) - start) / 1000));
-  });
+  timerStarted(id: number) { return (this.timers()[id]?.start ?? null) !== null; }
+  timerRunning(id: number) { const t = this.timers()[id]; return t?.start != null && t.end == null; }
+  elapsedSec(id: number) {
+    const t = this.timers()[id];
+    return t?.start == null ? 0 : Math.max(0, Math.floor(((t.end ?? this.now()) - t.start) / 1000));
+  }
   fullCount = computed(() => CLUES.filter(c => this.status(c.id) === 2).length);
   realizedCount = computed(() => CLUES.filter(c => this.realized(c.id)).length);
   realizedIds = computed(() => CLUES.filter(c => this.realized(c.id)).map(c => c.id));
@@ -204,7 +216,6 @@ export class AppComponent {
   constructor() {
     const tick = setInterval(() => this.now.set(Date.now()), 500);
     inject(DestroyRef).onDestroy(() => { clearInterval(tick); clearTimeout(this.collageDebounce); });
-    this.loadTimer();
     // regenera el collage cuando llegan fotos del servidor o se abre el resumen
     effect(() => {
       const photos = this.g.photos();
@@ -215,38 +226,60 @@ export class AppComponent {
   }
 
   status(id: number) { const d = this.g.done()[id]; return (d?.photo ? 1 : 0) + (d?.bonus ? 1 : 0); }
-  realized(id: number) { const s = this.sub(id); return !!(s.photoSt || s.bonusSt || s.hasPhoto || s.answer); }
+  realized(id: number) { const s = this.sub(id); return !!(s.photoSt || s.bonusSt || s.timerSt || s.hasPhoto || s.answer); }
   label(id: number) {
     if (this.status(id) === 2) return 'Completa · 15 pts';
     if (!this.realized(id)) return 'Por encontrar';
     const s = this.sub(id);
-    if (s.photoSt === 'pending' || s.bonusSt === 'pending') return 'Enviada · en revisión';
-    const pts = (s.photoSt === 'ok' ? 10 : 0) + (s.bonusSt === 'ok' ? 5 : 0);
+    if (s.photoSt === 'pending' || s.bonusSt === 'pending' || s.timerSt === 'pending') return 'Enviada · en revisión';
+    const pts = (s.photoSt === 'ok' ? 10 : 0) + (s.bonusSt === 'ok' ? 5 : 0) + (s.timerSt === 'ok' ? 5 : 0);
     return pts ? `Realizada · ${pts} pts` : 'Realizada · sin puntos';
   }
-  openClue(c: Clue) { this.open.set(c); if (c.timer) this.loadTimer(); }
+  openClue(c: Clue) {
+    this.open.set(c);
+    if (!c.timer) return;
+    this.loadTimer(c.id);
+    const t = this.timers()[c.id];
+    if (t?.start != null && t.end != null && !this.sub(c.id).timerSt) this.g.sendTimer(c.id, t.end - t.start);
+  }
 
-  private timerKey() { return `timer:${this.g.room()}|${this.g.team()}|9`; }
-  private loadTimer() {
+  private timerKey(id: number) { return `timer:${this.g.room()}|${this.g.team()}|${id}`; }
+  private loadTimer(id: number) {
+    let t: { start: number | null; end: number | null } = { start: null, end: null };
     try {
-      const v = JSON.parse(localStorage.getItem(this.timerKey()) ?? 'null');
-      this.tStart.set(typeof v?.start === 'number' ? v.start : null);
-      this.tEnd.set(typeof v?.end === 'number' ? v.end : null);
-    } catch { this.tStart.set(null); this.tEnd.set(null); }
+      const v = JSON.parse(localStorage.getItem(this.timerKey(id)) ?? 'null');
+      t = { start: typeof v?.start === 'number' ? v.start : null, end: typeof v?.end === 'number' ? v.end : null };
+    } catch { /* datos inválidos: empieza de cero */ }
+    this.timers.update(m => ({ ...m, [id]: t }));
     this.now.set(Date.now());
   }
-  startTimer() { this.tStart.set(Date.now()); this.tEnd.set(null); this.saveTimer(); }
-  stopTimer() { if (this.timerRunning()) { this.tEnd.set(Date.now()); this.saveTimer(); } }
-  resetTimer() {
-    if (this.timerStarted() && !confirm('¿Borrar el tiempo del viaje y empezar de nuevo?')) return;
-    this.tStart.set(null); this.tEnd.set(null); localStorage.removeItem(this.timerKey());
+  startTimer(id: number) { this.timers.update(m => ({ ...m, [id]: { start: Date.now(), end: null } })); this.saveTimer(id); }
+  stopTimer(id: number) {
+    if (!this.timerRunning(id)) return;
+    const t = this.timers()[id], end = Date.now();
+    this.timers.update(m => ({ ...m, [id]: { start: t.start, end } }));
+    this.saveTimer(id);
+    if (t.start != null) this.g.sendTimer(id, end - t.start);
   }
-  private saveTimer() { localStorage.setItem(this.timerKey(), JSON.stringify({ start: this.tStart(), end: this.tEnd() })); }
+  resendTimer(id: number) {
+    const t = this.timers()[id];
+    if (t?.start != null && t.end != null) this.g.sendTimer(id, t.end - t.start);
+  }
+  resetTimer(id: number) {
+    if (this.timerStarted(id) && !confirm('¿Borrar el tiempo registrado y empezar de nuevo?')) return;
+    this.timers.update(m => ({ ...m, [id]: { start: null, end: null } }));
+    localStorage.removeItem(this.timerKey(id));
+  }
+  private saveTimer(id: number) {
+    const t = this.timers()[id];
+    if (t) localStorage.setItem(this.timerKey(id), JSON.stringify(t));
+  }
   fmtTime(sec: number) {
     const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
     const mm = String(m).padStart(2, '0'), ss = String(s).padStart(2, '0');
     return h ? `${h}:${mm}:${ss}` : `${m}:${ss}`;
   }
+  fmtMs(ms: number) { return this.fmtTime(Math.round(ms / 1000)); }
 
   // ---------- resumen final ----------
   summaryOpen = signal(false);
@@ -258,7 +291,7 @@ export class AppComponent {
 
   openSummary() {
     this.summaryOpen.set(true);
-    this.loadTimer();
+    for (const c of CLUES) if (c.timer) this.loadTimer(c.id);
     this.loadTeamPhoto();
     this.g.getMyPhotos();
   }
@@ -398,9 +431,14 @@ export class AppComponent {
       ctx.fillStyle = mut; ctx.font = `600 24px ${sans}`;
       const date = new Date().toLocaleDateString('es-GT', { day: 'numeric', month: 'long', year: 'numeric' });
       ctx.fillText(`Jocotenango, Guatemala · ${date}`, pad, fy + 26);
-      if (this.timerStarted()) {
-        ctx.textAlign = 'right'; ctx.fillStyle = green; ctx.font = `700 26px ${sans}`;
-        ctx.fillText(`⏱️ Viaje: ${this.fmtTime(this.elapsedSec())}`, W - pad, fy + 26);
+      const timed = CLUES.filter(c => c.timer && this.timerStarted(c.id));
+      if (timed.length) {
+        ctx.textAlign = 'right'; ctx.fillStyle = green; ctx.font = `700 24px ${sans}`;
+        timed.forEach((c, i) => {
+          const label = c.timerShort ?? c.title;
+          const extra = this.sub(c.id).timerSt === 'ok' ? ' · +5' : '';
+          ctx.fillText(`⏱️ ${label}: ${this.fmtTime(this.elapsedSec(c.id))}${extra}`, W - pad, fy + 26 + i * 32);
+        });
       }
       ctx.textAlign = 'left'; ctx.fillStyle = paper; ctx.fillRect(0, H - 6, W, 6);
 
@@ -442,7 +480,7 @@ export class AppComponent {
   reviewTeam = computed(() => this.g.teams().find(t => t.name === this.review()) ?? null);
   sub(id: number): Sub { return this.g.me()?.sub[id] ?? {}; }
   send(id: number, text: string) { if (text.trim()) this.g.sendAnswer(id, text); }
-  isPend(t: Team, id: number) { const x = t.sub[id]; return x?.photoSt === 'pending' || x?.bonusSt === 'pending'; }
+  isPend(t: Team, id: number) { const x = t.sub[id]; return x?.photoSt === 'pending' || x?.bonusSt === 'pending' || x?.timerSt === 'pending'; }
   pending(t: Team) { return CLUES.filter(c => this.isPend(t, c.id)).length; }
   openReview(t: Team) {
     this.review.set(t.name);

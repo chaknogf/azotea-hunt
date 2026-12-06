@@ -1,9 +1,9 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { WS_URL } from './config';
 
-export interface Done { photo?: boolean; bonus?: boolean; }
+export interface Done { photo?: boolean; bonus?: boolean; timer?: boolean; }
 export type St = 'pending' | 'ok' | 'no' | undefined;
-export interface Sub { photoSt?: St; bonusSt?: St; answer?: string; hasPhoto?: boolean; hint?: boolean; }
+export interface Sub { photoSt?: St; bonusSt?: St; timerSt?: St; timerMs?: number; answer?: string; hasPhoto?: boolean; hint?: boolean; }
 export interface Team { name: string; score: number; done: Record<number, Done>; sub: Record<number, Sub>; }
 export interface Celebration { clue: number; pts: number; full: boolean; pieces: { x: number; y: number; r: number; d: number; c: string }[]; }
 
@@ -45,9 +45,10 @@ export class GameService {
 
   leave() { this.joined.set(false); this.ws?.close(); this.prev = null; this.teams.set([]); this.photos.set({}); }
   sendPhoto(clue: number, data: string) { this.send({ t: 'photo', clue, data }); }
-  grade(team: string, clue: number, kind: 'photo' | 'bonus', ok: boolean) { this.send({ t: 'grade', team, clue, kind, ok }); }
+  grade(team: string, clue: number, kind: 'photo' | 'bonus' | 'timer', ok: boolean) { this.send({ t: 'grade', team, clue, kind, ok }); }
   getPhoto(team: string, clue: number) { this.send({ t: 'getPhoto', team, clue }); }
   sendAnswer(clue: number, text: string) { this.send({ t: 'answer', clue, text }); }
+  sendTimer(clue: number, ms: number) { this.send({ t: 'timer', clue, ms }); }
   getMyPhotos() { this.send({ t: 'getPhotos' }); }
 
   private send(m: object) { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
@@ -71,7 +72,7 @@ export class GameService {
     if (this.prev) {
       for (const id of Object.keys(now).map(Number)) {
         const a = this.prev[id] ?? {}, b = now[id];
-        const pts = (b.photo && !a.photo ? 10 : 0) + (b.bonus && !a.bonus ? 5 : 0);
+        const pts = (b.photo && !a.photo ? 10 : 0) + (b.bonus && !a.bonus ? 5 : 0) + (b.timer && !a.timer ? 5 : 0);
         if (pts) this.celebrate(id, pts, !!(b.photo && b.bonus));
       }
     }

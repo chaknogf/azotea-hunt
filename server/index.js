@@ -11,13 +11,13 @@ const ANSWERS = {
 const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 const matches = (id, text) => { const t = norm(text); return (ANSWERS[id] ?? []).some(alt => alt.every(w => t.includes(w))); };
 
-// team.sub[id] = { photo, photoSt, answer, bonusSt, hint }   (St: 'pending' | 'ok' | 'no')
-const doneOf = team => Object.fromEntries(Object.entries(team.sub).map(([id, s]) => [id, { photo: s.photoSt === 'ok', bonus: s.bonusSt === 'ok' }]));
-const scoreOf = done => Object.values(done).reduce((n, d) => n + (d.photo ? 10 : 0) + (d.bonus ? 5 : 0), 0);
+// team.sub[id] = { photo, photoSt, answer, bonusSt, timerMs, timerSt, hint }   (St: 'pending' | 'ok' | 'no')
+const doneOf = team => Object.fromEntries(Object.entries(team.sub).map(([id, s]) => [id, { photo: s.photoSt === 'ok', bonus: s.bonusSt === 'ok', timer: s.timerSt === 'ok' }]));
+const scoreOf = done => Object.values(done).reduce((n, d) => n + (d.photo ? 10 : 0) + (d.bonus ? 5 : 0) + (d.timer ? 5 : 0), 0);
 function view(team, judge) {
   const done = doneOf(team), sub = {};
   for (const [id, s] of Object.entries(team.sub))
-    sub[id] = { photoSt: s.photoSt, bonusSt: s.bonusSt, answer: s.answer, hasPhoto: !!s.photo, ...(judge ? { hint: s.hint } : {}) };
+    sub[id] = { photoSt: s.photoSt, bonusSt: s.bonusSt, timerSt: s.timerSt, timerMs: s.timerMs, answer: s.answer, hasPhoto: !!s.photo, ...(judge ? { hint: s.hint } : {}) };
   return { name: team.name, done, score: scoreOf(done), sub };
 }
 
@@ -76,8 +76,10 @@ wss.on('connection', ws => {
         const st = m.ok ? 'ok' : 'no';
         if (m.kind === 'photo' && s.photo) s.photoSt = st;
         else if (m.kind === 'bonus' && s.answer) s.bonusSt = st;
+        else if (m.kind === 'timer' && typeof s.timerMs === 'number') s.timerSt = st;
         else return;
-        log(room, `${m.kind === 'photo' ? 'Foto' : 'Bonus'} de ${team.name} (pista ${id}): ${m.ok ? 'aprobado' : 'rechazado'}`);
+        const what = m.kind === 'photo' ? 'Foto' : m.kind === 'timer' ? 'Bonus de tiempo' : 'Bonus';
+        log(room, `${what} de ${team.name} (pista ${id}): ${m.ok ? 'aprobado' : 'rechazado'}`);
         broadcast(ws.room);
       }
       return;
@@ -103,6 +105,13 @@ wss.on('connection', ws => {
       if (!text) return;
       s.answer = text; s.bonusSt = 'pending'; s.hint = matches(id, text);
       log(room, `${team.name} respondió el bonus de la pista ${id}`);
+    }
+    if (m.t === 'timer' && s.timerSt !== 'ok') {
+      const ms = Number(m.ms);
+      if (!Number.isFinite(ms) || ms < 0 || ms > 24 * 3600e3) return;
+      s.timerMs = Math.round(ms); s.timerSt = 'pending';
+      const mm = Math.floor(ms / 60000), ss = Math.floor((ms % 60000) / 1000);
+      log(room, `${team.name} registró ${mm}:${String(ss).padStart(2, '0')} en bici (pista ${id})`);
     }
     broadcast(ws.room);
   });

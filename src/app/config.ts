@@ -1,4 +1,5 @@
 // Cambia 'azotea-hunt' por el nombre de tu app en Fly.io
-export const WS_URL = location.hostname === 'localhost' || location.hostname.startsWith('192.168.')
-  ? `ws://${location.hostname}:8080`
+const host = location.hostname;
+export const WS_URL = host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.')
+  ? `ws://${host}:8080`
   : 'wss://azotea-hunt.fly.dev';

@@ -47,8 +47,9 @@ fly deploy --remote-only --ha=false
 en cada pull request.
 
 ## Cómo se juega en la app
-Cada equipo entra con el código de sala y su nombre. Los equipos envían foto (+10) y respuesta bonus (+5); el juez las aprueba o rechaza y recién ahí suman. Máximo 165.
+Cada equipo entra con el código de sala y su nombre. Los equipos envían foto (+10) y respuesta bonus (+5); el juez las aprueba o rechaza y recién ahí suman. Máximo 170.
 
-- **Pista 9:** incluye un cronómetro del viaje. Hay que pulsar **Inicio** al arrancar el recorrido y **Fin** al llegar; el tiempo queda guardado en el celular.
+- **Pistas numeradas:** cada pista muestra su número en la lista y en la ficha, para ubicarlas rápido.
+- **Pista 8 (El volcán gigante):** incluye un cronómetro del recorrido en bicicleta. Hay que pulsar **Inicio** al salir y **Fin** al llegar; el tiempo queda guardado en el celular y se envía al juez. Si el juez lo aprueba, otorga **+5 de bonus extra**.
 - **Pistas realizadas:** toda pista con foto o respuesta enviada queda marcada como realizada, aunque el juez no la apruebe o la respuesta no sea correcta.
 - **Resumen final:** el botón **“Finalizar y ver resumen”** genera un collage con las fotos del equipo, las fotos de las pistas y los puntos obtenidos. Se puede descargar o compartir.
