@@ -53,89 +53,92 @@ import { TreasureMapComponent } from './treasure-map.component';
       <div class="scrim" (click)="review.set(null)"></div>
       <section class="sheet review-sheet">
         <div class="grab"></div>
-        <header class="rev-top">
-          <div>
-            <h2>{{ rt.name }}</h2>
-            <small aria-live="polite">{{ rt.score }}/{{ max }} pts · {{ pendingClueCount(rt) }} por revisar</small>
-          </div>
-          <span class="rev-count" [class.clear]="!pendingClueCount(rt)">{{ pendingClueCount(rt) }}</span>
-        </header>
+        <div class="rev-sticky">
+          <header class="rev-top">
+            <div>
+              <h2>{{ rt.name }}</h2>
+              <small aria-live="polite">{{ rt.score }}/{{ max }} pts · {{ pendingClueCount(rt) }} por revisar</small>
+            </div>
+            <span class="rev-count" [class.clear]="!pendingClueCount(rt)">{{ pendingClueCount(rt) }}</span>
+          </header>
 
-        <div class="seg-toggle">
-          <button [class.on]="reviewFilter() === 'pending'" (click)="reviewFilter.set('pending')">Pendientes ({{ pendingClueCount(rt) }})</button>
-          <button [class.on]="reviewFilter() === 'all'" (click)="reviewFilter.set('all')">Todas ({{ submittedCount(rt) }})</button>
+          <div class="seg-toggle">
+            <button [class.on]="reviewFilter() === 'pending'" (click)="reviewFilter.set('pending')">Pendientes ({{ pendingClueCount(rt) }})</button>
+            <button [class.on]="reviewFilter() === 'all'" (click)="reviewFilter.set('all')">Todas ({{ submittedCount(rt) }})</button>
+          </div>
         </div>
 
-        @for (x of reviewList(rt); track x.c.id) {
-          <article class="rev" [class.rev-done]="!isPend(rt, x.c.id)">
-            <header class="rev-head">
-              <span class="rev-emoji">{{ x.c.emoji }}</span>
-              <div class="rev-title">
-                <b>{{ x.c.id }}. {{ x.c.title }}</b>
-                <small>{{ isPend(rt, x.c.id) ? '⏳ Envíos por revisar' : '✓ Revisada' }}</small>
-              </div>
-              @if (isPend(rt, x.c.id)) { <span class="rev-dot">Nuevo</span> }
-            </header>
-
-            @if (x.s.hasPhoto) {
-              <div class="sub-card" [class.ok]="x.s.photoSt === 'ok'" [class.no]="x.s.photoSt === 'no'">
-                <div class="sub-head"><b>📸 Foto</b><span class="pts">+10</span></div>
-                @if (g.photos()[rt.name + '|' + x.c.id]; as src) {
-                  <img class="shot" [src]="src" [alt]="'Foto enviada por ' + rt.name">
-                } @else {
-                  <div class="shot-ph">Cargando foto…</div>
-                }
-                <div class="verdict">
-                  <button class="vb ok" [class.sel]="x.s.photoSt === 'ok'" [attr.aria-pressed]="x.s.photoSt === 'ok'" (click)="g.grade(rt.name, x.c.id, 'photo', true)">✓ Aprobar</button>
-                  <button class="vb no" [class.sel]="x.s.photoSt === 'no'" [attr.aria-pressed]="x.s.photoSt === 'no'" (click)="g.grade(rt.name, x.c.id, 'photo', false)">✗ Rechazar</button>
+        <div class="rev-grid">
+          @for (x of reviewList(rt); track x.c.id) {
+            <article class="rev" [class.rev-done]="!isPend(rt, x.c.id)" [class.rev-pend]="isPend(rt, x.c.id)">
+              <header class="rev-head">
+                <span class="rev-emoji">{{ x.c.emoji }}</span>
+                <div class="rev-title">
+                  <b>{{ x.c.id }}. {{ x.c.title }}</b>
+                  <small class="rev-state" [class.pend]="isPend(rt, x.c.id)">{{ isPend(rt, x.c.id) ? '● Nuevo por revisar' : '✓ Revisada' }}</small>
                 </div>
-              </div>
-            }
+              </header>
 
-            @if (x.s.answer) {
-              <div class="sub-card" [class.ok]="x.s.bonusSt === 'ok'" [class.no]="x.s.bonusSt === 'no'">
-                <div class="sub-head"><b>💬 Respuesta</b><span class="pts">+5</span></div>
-                <small class="sub-q">{{ x.c.question }}</small>
-                <p class="answer">«{{ x.s.answer }}»</p>
-                <span class="hint" [class.match]="x.s.hint">{{ x.s.hint ? '✓ Coincide con la clave' : '⚠ Revisar manualmente' }}</span>
-                <div class="verdict">
-                  <button class="vb ok" [class.sel]="x.s.bonusSt === 'ok'" [attr.aria-pressed]="x.s.bonusSt === 'ok'" (click)="g.grade(rt.name, x.c.id, 'bonus', true)">✓ Aprobar</button>
-                  <button class="vb no" [class.sel]="x.s.bonusSt === 'no'" [attr.aria-pressed]="x.s.bonusSt === 'no'" (click)="g.grade(rt.name, x.c.id, 'bonus', false)">✗ Rechazar</button>
+              @if (x.s.hasPhoto) {
+                <div class="sub-card" [class.ok]="x.s.photoSt === 'ok'" [class.no]="x.s.photoSt === 'no'">
+                  <div class="sub-head"><b>📸 Foto</b><span class="pts">+10</span></div>
+                  @if (g.photos()[rt.name + '|' + x.c.id]; as src) {
+                    <img class="shot" [src]="src" [alt]="'Foto enviada por ' + rt.name">
+                  } @else {
+                    <div class="shot-ph">Cargando foto…</div>
+                  }
+                  <div class="verdict">
+                    <button class="vb ok" [class.sel]="x.s.photoSt === 'ok'" [attr.aria-pressed]="x.s.photoSt === 'ok'" [attr.aria-label]="'Aprobar foto de ' + x.c.title" (click)="g.grade(rt.name, x.c.id, 'photo', true)">✓ Aprobar</button>
+                    <button class="vb no" [class.sel]="x.s.photoSt === 'no'" [attr.aria-pressed]="x.s.photoSt === 'no'" [attr.aria-label]="'Rechazar foto de ' + x.c.title" (click)="g.grade(rt.name, x.c.id, 'photo', false)">✗ Rechazar</button>
+                  </div>
                 </div>
-              </div>
-            }
+              }
 
-            @if (x.s.timerMs !== undefined) {
-              <div class="sub-card" [class.ok]="x.s.timerSt === 'ok'" [class.no]="x.s.timerSt === 'no'">
-                <div class="sub-head"><b>⏱️ Tiempo en bicicleta</b><span class="pts">+5</span></div>
-                <p class="answer">{{ fmtMs(x.s.timerMs) }}</p>
-                <div class="verdict">
-                  <button class="vb ok" [class.sel]="x.s.timerSt === 'ok'" [attr.aria-pressed]="x.s.timerSt === 'ok'" (click)="g.grade(rt.name, x.c.id, 'timer', true)">✓ Aprobar</button>
-                  <button class="vb no" [class.sel]="x.s.timerSt === 'no'" [attr.aria-pressed]="x.s.timerSt === 'no'" (click)="g.grade(rt.name, x.c.id, 'timer', false)">✗ Rechazar</button>
+              @if (x.s.answer) {
+                <div class="sub-card" [class.ok]="x.s.bonusSt === 'ok'" [class.no]="x.s.bonusSt === 'no'">
+                  <div class="sub-head"><b>💬 Respuesta</b><span class="pts">+5</span></div>
+                  <small class="sub-q">{{ x.c.question }}</small>
+                  <p class="answer">«{{ x.s.answer }}»</p>
+                  <span class="hint" [class.match]="x.s.hint">{{ x.s.hint ? '✓ Coincide con la clave' : '⚠ Revisar manualmente' }}</span>
+                  <div class="verdict">
+                    <button class="vb ok" [class.sel]="x.s.bonusSt === 'ok'" [attr.aria-pressed]="x.s.bonusSt === 'ok'" [attr.aria-label]="'Aprobar respuesta de ' + x.c.title" (click)="g.grade(rt.name, x.c.id, 'bonus', true)">✓ Aprobar</button>
+                    <button class="vb no" [class.sel]="x.s.bonusSt === 'no'" [attr.aria-pressed]="x.s.bonusSt === 'no'" [attr.aria-label]="'Rechazar respuesta de ' + x.c.title" (click)="g.grade(rt.name, x.c.id, 'bonus', false)">✗ Rechazar</button>
+                  </div>
                 </div>
+              }
+
+              @if (x.s.timerMs !== undefined) {
+                <div class="sub-card" [class.ok]="x.s.timerSt === 'ok'" [class.no]="x.s.timerSt === 'no'">
+                  <div class="sub-head"><b>⏱️ Tiempo bici</b><span class="pts">+5</span></div>
+                  <p class="answer time">{{ fmtMs(x.s.timerMs) }}</p>
+                  <div class="verdict">
+                    <button class="vb ok" [class.sel]="x.s.timerSt === 'ok'" [attr.aria-pressed]="x.s.timerSt === 'ok'" [attr.aria-label]="'Aprobar tiempo de ' + x.c.title" (click)="g.grade(rt.name, x.c.id, 'timer', true)">✓ Aprobar</button>
+                    <button class="vb no" [class.sel]="x.s.timerSt === 'no'" [attr.aria-pressed]="x.s.timerSt === 'no'" [attr.aria-label]="'Rechazar tiempo de ' + x.c.title" (click)="g.grade(rt.name, x.c.id, 'timer', false)">✗ Rechazar</button>
+                  </div>
+                </div>
+              }
+
+              @if (isPend(rt, x.c.id)) {
+                <button class="btn quick" (click)="approveClue(rt, x.c, x.s)">✓ Aprobar todo</button>
+              }
+            </article>
+          } @empty {
+            @if (reviewFilter() === 'pending') {
+              <div class="rev-empty">
+                <span>🎉</span>
+                <b>Todo revisado</b>
+                <small>No quedan envíos pendientes de este equipo.</small>
+                <button class="btn ghost" (click)="reviewFilter.set('all')">Ver todas las respuestas</button>
+              </div>
+            } @else {
+              <div class="rev-empty">
+                <span>🌿</span>
+                <b>Sin envíos todavía</b>
+                <small>Este equipo aún no ha enviado fotos ni respuestas.</small>
               </div>
             }
-
-            @if (isPend(rt, x.c.id)) {
-              <button class="btn quick" (click)="approveClue(rt, x.c, x.s)">✓ Aprobar todo lo pendiente</button>
-            }
-          </article>
-        } @empty {
-          @if (reviewFilter() === 'pending') {
-            <div class="rev-empty">
-              <span>🎉</span>
-              <b>Todo revisado</b>
-              <small>No quedan envíos pendientes de este equipo.</small>
-              <button class="btn ghost" (click)="reviewFilter.set('all')">Ver todas las respuestas</button>
-            </div>
-          } @else {
-            <div class="rev-empty">
-              <span>🌿</span>
-              <b>Sin envíos todavía</b>
-              <small>Este equipo aún no ha enviado fotos ni respuestas.</small>
-            </div>
           }
-        }
+        </div>
         <button class="link" (click)="review.set(null)">Cerrar</button>
       </section>
     }
