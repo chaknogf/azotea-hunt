@@ -8,5 +8,12 @@
         "defaultConfiguration": "production" },
       "serve": { "builder": "@angular/build:dev-server",
         "configurations": { "production": { "buildTarget": "app:build:production" }, "development": { "buildTarget": "app:build:development" } },
-        "defaultConfiguration": "development" } } } }
+        "defaultConfiguration": "development"
+      }
+    }
+  }
+},
+"cli": {
+  "analytics": "c91fc420-7c17-4eb2-b469-6c3256f86f15"
+}
 }
